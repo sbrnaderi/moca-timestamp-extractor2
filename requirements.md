@@ -1,0 +1,89 @@
+# Requirements: Audio Timestamp Extractor
+
+## 1. Overview
+
+A web-based tool for manually marking and extracting timestamps from audio recordings. The application enables researchers to mark two events per audio file (end of a word and beginning of a word) and export the data for analysis.
+
+## 2. Functional Requirements
+
+### 2.1 Audio File Input
+
+| ID | Requirement |
+|----|-------------|
+| FR-2 | The system shall support loading WAV files from a specified folder path |
+
+### 2.2 Audio Navigation
+
+| ID | Requirement |
+|----|-------------|
+| FR-4 | The system shall provide Previous/Next navigation buttons to move between audio files |
+| FR-5 | The system shall provide a dropdown selector to jump directly to any loaded file |
+| FR-6 | The system shall provide an audio player to listen to the current file |
+
+### 2.3 Timestamp Marking
+
+| ID | Requirement |
+|----|-------------|
+| FR-7 | The system shall allow marking two events per audio file: Event 1 (End of word) and Event 2 (Beginning of word) |
+| FR-8 | The system shall provide a slider control with millisecond precision (0.001s) for timestamp adjustment |
+| FR-9 | The system shall display an interactive waveform visualization of the audio |
+| FR-10 | The system shall overlay vertical markers on the waveform indicating Event 1 (red) and Event 2 (green) positions |
+
+### 2.4 Data Persistence
+
+| ID | Requirement |
+|----|-------------|
+| FR-12 | The system shall save timestamp pairs to a JSON cache file (`timestamp_cache.json`) |
+| FR-13 | The system shall allow only ONE timestamp pair per audio file |
+| FR-14 | The system shall overwrite previously saved timestamps when a new pair is saved for the same file |
+| FR-15 | When loading timestamps for an audio file, the system shall use the following priority order: (1) Load from JSON cache file if present, (2) Load from CSV import file if present, (3) Initialize sliders to 0.0 |
+| FR-16 | The system shall allow importing a CSV file containing pre-existing timestamps |
+| FR-17 | The system shall automatically populate the sliders with saved timestamp values when switching to a file |
+| FR-18 | The system shall display the count of files with cached timestamp pairs in the sidebar |
+| FR-19 | The system shall allow clearing the cache file |
+
+### 2.5 Export
+
+| ID | Requirement |
+|----|-------------|
+| FR-20 | The system shall export all saved timestamps to CSV format |
+| FR-21 | The CSV export shall include: File name, Event 1 timestamp, Event 2 timestamp, and Duration |
+
+## 3. Non-Functional Requirements
+
+| ID | Requirement |
+|----|-------------|
+| NFR-1 | The system shall be implemented as a Streamlit web application |
+| NFR-2 | The system shall support only WAV audio file format |
+| NFR-3 | The system shall visualize waveforms using downsampling for performance with long audio files |
+| NFR-4 | The system shall maintain session state across file navigation |
+
+## 4. User Interface Layout
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  Sidebar                    │  Main Content Area            │
+│  ─────────────────────────  │  ───────────────────────────  │
+│  - File Uploader            │  - File Info (duration, SR)   │
+│  - Folder Path Input        │  - Waveform Visualization     │
+│  - File Navigation          │  - Timestamp Sliders (x2)     │
+│  - Cache Info               │  - Save/Clear Buttons         │
+│  - Cache Management         │  - Audio Player               │
+│                            │  - Export Section             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+## 5. Data Structures
+
+### Cache File Format (`timestamp_cache.json`)
+```json
+{
+  "filename1.wav": [event1_timestamp, event2_timestamp],
+  "filename2.wav": [event1_timestamp, event2_timestamp]
+}
+```
+
+### CSV Export Format
+| File | Event_1_End | Event_2_Begin | Duration |
+|------|-------------|---------------|----------|
+| filename1.wav | 1.234 | 1.456 | 0.222 |

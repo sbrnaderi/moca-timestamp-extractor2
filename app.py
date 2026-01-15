@@ -3,21 +3,54 @@ import librosa
 import plotly.graph_objects as go
 import numpy as np
 import json
+import pandas as pd
+import re
 from pathlib import Path
 
 
 st.set_page_config(page_title="Audio Timestamp Extractor", layout="wide")
 
-# Cache file path
+# Constants
+TIMESTAMP_OFFSET = 4.17  # Seconds to subtract from CSV timestamps
 CACHE_FILE = Path("timestamp_cache.json")
+CSV_FILE = Path("naming_all_reaction_times_mctor.csv")
 
 
 def load_timestamps_from_cache():
-    """Load timestamps from cache file if it exists"""
+    """Load timestamps from cache file if it exists.
+
+    Handles legacy format where values were lists of pairs by using only the last pair.
+    New format: {"file.wav": [event1, event2]}
+    Legacy format: {"file.wav": [[t1_1, t2_1], [t1_2, t2_2], ...]}
+    """
     if CACHE_FILE.exists():
         try:
             with open(CACHE_FILE, 'r') as f:
-                return json.load(f)
+                data = json.load(f)
+
+            converted_data = {}
+
+            for filename, value in data.items():
+                if isinstance(value, list):
+                    if len(value) == 0:
+                        continue  # Skip empty lists
+                    elif len(value) == 2 and all(isinstance(x, (int, float)) for x in value):
+                        # New format: [event1, event2]
+                        converted_data[filename] = value
+                    elif len(value) > 0 and isinstance(value[0], list):
+                        # Legacy format: [[t1_1, t2_1], [t1_2, t2_2], ...]
+                        # Take only the last pair
+                        converted_data[filename] = value[-1]
+                    else:
+                        continue  # Unknown format, skip
+                elif isinstance(value, tuple):
+                    # Already a tuple (new format)
+                    converted_data[filename] = list(value)
+                else:
+                    continue  # Single value or other format, skip
+
+            return converted_data
+
         except Exception as e:
             st.warning(f"Could not load cache: {e}")
             return {}
@@ -33,15 +66,123 @@ def save_timestamps_to_cache(timestamps):
         st.error(f"Could not save cache: {e}")
 
 
+def parse_filename(file_name):
+    """Extract participant ID, trial number, and animal from filename.
+
+    Format: {ParticipantId} - {description}-naming-{trial_number}.{extension}
+    Example: TR1 - Recording-naming-1.wav -> ParticipantId: "TR1", Trial: 1, Animal: "lion"
+
+    Returns:
+        Tuple (participant_id, trial_number, animal) or (None, None, None) if parsing fails
+    """
+    # Extract participant ID (e.g., "TR1", "TR2")
+    participant_match = re.match(r'^([A-Za-z]+\d+)', file_name)
+    if not participant_match:
+        return (None, None, None)
+
+    participant_id = participant_match.group(1)
+
+    # Extract trial number from naming-N pattern
+    trial_match = re.search(r'-naming-(\d+)', file_name)
+    if not trial_match:
+        return (None, None, None)
+
+    trial_number = int(trial_match.group(1))
+
+    # Map trial number to animal
+    animal_map = {
+        1: 'lion',
+        2: 'rhino',
+        3: 'camel'
+    }
+
+    animal = animal_map.get(trial_number)
+
+    return (participant_id, trial_number, animal)
+
+
+def load_csv_data():
+    """Load CSV data into session state.
+
+    Returns:
+        Dictionary mapping lowercase participant IDs to data rows
+    """
+    if not CSV_FILE.exists():
+        return {}
+
+    try:
+        df = pd.read_csv(CSV_FILE)
+        csv_data = {}
+
+        for _, row in df.iterrows():
+            participant_id = str(row['ParticipantId']).lower()
+            csv_data[participant_id] = row
+
+        return csv_data
+
+    except Exception as e:
+        st.warning(f"Could not load CSV: {e}")
+        return {}
+
+
 # Initialize session state
 if 'current_file_idx' not in st.session_state:
     st.session_state.current_file_idx = 0
 if 'timestamps' not in st.session_state:
     st.session_state.timestamps = load_timestamps_from_cache()
+if 'csv_data' not in st.session_state:
+    st.session_state.csv_data = load_csv_data()
 if 'current_event1' not in st.session_state:
     st.session_state.current_event1 = None
 if 'current_event2' not in st.session_state:
     st.session_state.current_event2 = None
+
+
+def get_current_values(display_name):
+    """Get current timestamp values for a file using three-tier fallback system.
+
+    Priority:
+    1. JSON cache (highest priority)
+    2. CSV data (with TIMESTAMP_OFFSET applied)
+    3. Default zeros (lowest priority)
+
+    Args:
+        display_name: Audio filename
+
+    Returns:
+        Tuple of two floats (event1_timestamp, event2_timestamp)
+    """
+    # Priority 1: Check JSON cache
+    cache_data = st.session_state.timestamps
+    if display_name in cache_data:
+        cached_value = cache_data[display_name]
+        if cached_value and len(cached_value) == 2:
+            return (float(cached_value[0]), float(cached_value[1]))
+
+    # Priority 2: Check CSV data
+    participant_id, trial_number, animal = parse_filename(display_name)
+    if participant_id is not None and animal is not None:
+        csv_key = participant_id.lower()
+        if csv_key in st.session_state.csv_data:
+            row = st.session_state.csv_data[csv_key]
+            event1_col = f'end_of_avatar_voice_{animal}'
+            event2_col = f'start_of_word_{animal}'
+
+            event1_val = row.get(event1_col, 0.0)
+            event2_val = row.get(event2_col, 0.0)
+
+            # Handle NaN values
+            if pd.isna(event1_val):
+                event1_val = 0.0
+            if pd.isna(event2_val):
+                event2_val = 0.0
+
+            return (float(event1_val) - TIMESTAMP_OFFSET, float(event2_val) - TIMESTAMP_OFFSET)
+        else:
+            st.warning(f"Participant {participant_id} not found in CSV data")
+
+    # Priority 3: Default to zeros
+    return (0.0, 0.0)
 
 
 def load_audio(file_path):
@@ -75,8 +216,7 @@ def main():
     st.sidebar.divider()
     st.sidebar.subheader("Cache")
     if CACHE_FILE.exists():
-        total_pairs = sum(len(pairs) for pairs in st.session_state.timestamps.values())
-        st.sidebar.info(f"💾 Cached: {total_pairs} pairs in {len(st.session_state.timestamps)} files")
+        st.sidebar.info(f"💾 Cached: {len(st.session_state.timestamps)} files")
     else:
         st.sidebar.info("No cache file")
     if st.sidebar.button("🗑️ Clear cache file"):
@@ -172,11 +312,11 @@ def main():
     # Timestamp input section
     st.subheader("Mark Timestamps")
 
-    # Initialize if None
-    if st.session_state.current_event1 is None:
-        st.session_state.current_event1 = 0.0
-    if st.session_state.current_event2 is None:
-        st.session_state.current_event2 = 0.0
+    # Initialize using three-tier fallback system
+    if st.session_state.current_event1 is None or st.session_state.current_event2 is None:
+        event1_val, event2_val = get_current_values(display_name)
+        st.session_state.current_event1 = event1_val
+        st.session_state.current_event2 = event2_val
 
     col1, col2 = st.columns(2)
 
@@ -210,13 +350,11 @@ def main():
     col1, col2, col3 = st.columns([1, 1, 2])
     with col1:
         if st.button("💾 Save this timestamp pair"):
-            if display_name not in st.session_state.timestamps:
-                st.session_state.timestamps[display_name] = []
-
-            st.session_state.timestamps[display_name].append((
+            # Overwrite with new single pair format
+            st.session_state.timestamps[display_name] = [
                 st.session_state.current_event1,
                 st.session_state.current_event2
-            ))
+            ]
             save_timestamps_to_cache(st.session_state.timestamps)
             st.success(f"Saved: Event 1 = {st.session_state.current_event1:.3f}s, Event 2 = {st.session_state.current_event2:.3f}s")
 
@@ -283,11 +421,11 @@ def main():
     else:
         st.audio(str(current_file), format='audio/wav')
 
-    # Show all saved timestamp pairs for current file
+    # Show saved timestamp for current file
     if display_name in st.session_state.timestamps and st.session_state.timestamps[display_name]:
-        st.subheader(f"Saved Timestamp Pairs for {display_name}")
-        for i, (t1, t2) in enumerate(st.session_state.timestamps[display_name], 1):
-            st.write(f"**Pair {i}:** Event 1 = {t1:.3f}s | Event 2 = {t2:.3f}s | Duration = {t2 - t1:.3f}s")
+        st.subheader(f"Saved Timestamp for {display_name}")
+        t1, t2 = st.session_state.timestamps[display_name]
+        st.write(f"**Event 1** = {t1:.3f}s | **Event 2** = {t2:.3f}s | **Duration** = {t2 - t1:.3f}s")
 
     # Export section
     if st.session_state.timestamps:
@@ -298,11 +436,11 @@ def main():
 
             output = StringIO()
             writer = csv.writer(output)
-            writer.writerow(['File', 'Pair', 'Event_1_End', 'Event_2_Begin', 'Duration'])
+            writer.writerow(['File', 'Event_1_End', 'Event_2_Begin', 'Duration'])
 
-            for filename, pairs in st.session_state.timestamps.items():
-                for i, (t1, t2) in enumerate(pairs, 1):
-                    writer.writerow([filename, i, f"{t1:.3f}", f"{t2:.3f}", f"{t2 - t1:.3f}"])
+            for filename, timestamps in st.session_state.timestamps.items():
+                t1, t2 = timestamps
+                writer.writerow([filename, f"{t1:.3f}", f"{t2:.3f}", f"{t2 - t1:.3f}"])
 
             csv_data = output.getvalue()
             st.download_button(

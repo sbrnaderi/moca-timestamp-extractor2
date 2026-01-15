@@ -3,3 +3,4 @@ audio_files_samples/
 *.csv
 *.jsonl
 *.json
+__pycache__/
