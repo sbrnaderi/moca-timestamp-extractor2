@@ -222,14 +222,6 @@ def main():
         st.sidebar.info(f"💾 Cached: {len(st.session_state.timestamps)} files")
     else:
         st.sidebar.info("No cache file")
-    if st.sidebar.button("🗑️ Clear cache file"):
-        if CACHE_FILE.exists():
-            CACHE_FILE.unlink()
-            st.session_state.timestamps = {}
-            st.sidebar.success("Cache cleared!")
-            st.rerun()
-        else:
-            st.sidebar.info("No cache file found")
 
     # Get list of audio files
     audio_files = []
@@ -385,25 +377,17 @@ def main():
         st.session_state.current_event2 = float(event2_slider)
 
     # Add/Save pair button
-    col1, col2, col3 = st.columns([1, 1, 2])
-    with col1:
-        if st.button("💾 Save this timestamp pair"):
-            # Overwrite with new single pair format
-            st.session_state.timestamps[display_name] = [
-                st.session_state.current_event1,
-                st.session_state.current_event2
-            ]
-            save_timestamps_to_cache(st.session_state.timestamps)
+    if st.button("💾 Save this timestamp pair"):
+        # Overwrite with new single pair format
+        st.session_state.timestamps[display_name] = [
+            st.session_state.current_event1,
+            st.session_state.current_event2
+        ]
+        save_timestamps_to_cache(st.session_state.timestamps)
 
-            # Navigate to next file if available
-            if st.session_state.current_file_idx < len(audio_files) - 1:
-                st.session_state.current_file_idx += 1
-                st.session_state.current_event1 = None
-                st.session_state.current_event2 = None
-                st.rerun()
-
-    with col2:
-        if st.button("🗑️ Clear current timestamps"):
+        # Navigate to next file if available
+        if st.session_state.current_file_idx < len(audio_files) - 1:
+            st.session_state.current_file_idx += 1
             st.session_state.current_event1 = None
             st.session_state.current_event2 = None
             st.rerun()

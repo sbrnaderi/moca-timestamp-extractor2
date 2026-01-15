@@ -40,18 +40,17 @@ A web-based tool for manually marking and extracting timestamps from audio recor
 | FR-16 | The system shall allow importing a CSV file containing pre-existing timestamps |
 | FR-17 | The system shall automatically populate the sliders with saved timestamp values when switching to a file |
 | FR-18 | The system shall display the count of files with cached timestamp pairs in the sidebar |
-| FR-19 | The system shall allow clearing the cache file |
-| FR-20 | When the user clicks the "Save this timestamp pair" button, the system shall save the current timestamps AND automatically navigate to the next audio file (if there is one) |
-| FR-21 | On page load or reload, the system shall automatically skip all files that already have cached timestamps and load the first file that does NOT have timestamps in the cache |
-| FR-22 | The system shall display a progress bar at the top of the page showing the percentage of files that have been completed (have cached timestamps) |
-| FR-23 | The progress bar shall display both the percentage and a count of completed files vs total files (e.g., "45% complete (50/110 files)") |
+| FR-19 | When the user clicks the "Save this timestamp pair" button, the system shall save the current timestamps AND automatically navigate to the next audio file (if there is one) |
+| FR-20 | On page load or reload, the system shall automatically skip all files that already have cached timestamps and load the first file that does NOT have timestamps in the cache |
+| FR-21 | The system shall display a progress bar at the top of the page showing the percentage of files that have been completed (have cached timestamps) |
+| FR-22 | The progress bar shall display both the percentage and a count of completed files vs total files (e.g., "45% complete (50/110 files)") |
 
 ### 2.5 Export
 
 | ID | Requirement |
 |----|-------------|
-| FR-24 | The system shall export all saved timestamps to CSV format |
-| FR-25 | The CSV export shall include: File name, Event 1 timestamp, Event 2 timestamp, and Duration |
+| FR-23 | The system shall export all saved timestamps to CSV format |
+| FR-24 | The CSV export shall include: File name, Event 1 timestamp, Event 2 timestamp, and Duration |
 
 ## 3. Non-Functional Requirements
 
