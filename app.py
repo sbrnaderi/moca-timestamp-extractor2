@@ -247,6 +247,20 @@ def main():
         st.info("👆 Upload some WAV files or enter a folder path to get started")
         return
 
+    # Calculate and display progress
+    total_files = len(audio_files)
+    cached_count = sum(1 for f in audio_files if f.name in st.session_state.timestamps)
+    progress_percentage = (cached_count / total_files) * 100 if total_files > 0 else 0
+
+    # Display progress bar at the top
+    st.subheader("Progress")
+    col1, col2 = st.columns([3, 1])
+    with col1:
+        st.progress(progress_percentage / 100)
+    with col2:
+        st.metric("Complete", f"{cached_count}/{total_files}")
+    st.caption(f"{progress_percentage:.1f}% of files have been timestamped")
+
     # File navigation
     file_names = [f.name for f in audio_files]
 
