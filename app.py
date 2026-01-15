@@ -356,7 +356,13 @@ def main():
                 st.session_state.current_event2
             ]
             save_timestamps_to_cache(st.session_state.timestamps)
-            st.success(f"Saved: Event 1 = {st.session_state.current_event1:.3f}s, Event 2 = {st.session_state.current_event2:.3f}s")
+
+            # Navigate to next file if available
+            if st.session_state.current_file_idx < len(audio_files) - 1:
+                st.session_state.current_file_idx += 1
+                st.session_state.current_event1 = None
+                st.session_state.current_event2 = None
+                st.rerun()
 
     with col2:
         if st.button("🗑️ Clear current timestamps"):
