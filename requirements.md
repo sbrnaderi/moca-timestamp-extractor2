@@ -50,7 +50,7 @@ A web-based tool for manually marking and extracting timestamps from audio recor
 | ID | Requirement |
 |----|-------------|
 | FR-23 | The system shall export all saved timestamps to CSV format |
-| FR-24 | The CSV export shall include: File name, Event 1 timestamp, Event 2 timestamp, and Duration |
+| FR-24 | The CSV export shall include: File name, Event 1 timestamp, Event 2 timestamp, Duration, and Participant ID |
 
 ## 3. Non-Functional Requirements
 
@@ -88,6 +88,6 @@ A web-based tool for manually marking and extracting timestamps from audio recor
 ```
 
 ### CSV Export Format
-| File | Event_1_End | Event_2_Begin | Duration |
-|------|-------------|---------------|----------|
-| filename1.wav | 1.234 | 1.456 | 0.222 |
+| File | Event_1_End | Event_2_Begin | Duration | Participant_ID |
+|------|-------------|---------------|----------|---------------|
+| filename1.wav | 1.234 | 1.456 | 0.222 | TR1 |

@@ -478,11 +478,12 @@ def main():
 
             output = StringIO()
             writer = csv.writer(output)
-            writer.writerow(['File', 'Event_1_End', 'Event_2_Begin', 'Duration'])
+            writer.writerow(['File', 'Event_1_End', 'Event_2_Begin', 'Duration', 'Participant_ID'])
 
             for filename, timestamps in st.session_state.timestamps.items():
                 t1, t2 = timestamps
-                writer.writerow([filename, f"{t1:.3f}", f"{t2:.3f}", f"{t2 - t1:.3f}"])
+                participant_id, _, _ = parse_filename(filename)
+                writer.writerow([filename, f"{t1:.3f}", f"{t2:.3f}", f"{t2 - t1:.3f}", participant_id if participant_id else ''])
 
             csv_data = output.getvalue()
             st.download_button(
