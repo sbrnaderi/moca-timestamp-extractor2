@@ -18,7 +18,7 @@ A web-based tool for manually marking and extracting timestamps from audio recor
 |----|-------------|
 | FR-4 | The system shall provide Previous/Next navigation buttons to move between audio files |
 | FR-5 | The system shall provide a dropdown selector to jump directly to any loaded file |
-| FR-6 | The system shall provide an audio player to listen to the current file |
+| FR-6 | The system shall provide an audio player with waveform visualization to listen to the current file |
 
 ### 2.3 Timestamp Marking
 
@@ -56,8 +56,9 @@ A web-based tool for manually marking and extracting timestamps from audio recor
 |----|-------------|
 | NFR-1 | The system shall be implemented as a Streamlit web application |
 | NFR-2 | The system shall support only WAV audio file format |
-| NFR-3 | The system shall visualize waveforms using downsampling for performance with long audio files |
-| NFR-4 | The system shall maintain session state across file navigation |
+| NFR-3 | The system shall visualize waveforms using downsampling for performance with long audio files (static Plotly visualization) |
+| NFR-4 | The system shall provide an interactive waveform visualization in the audio player using the Audix (streamlit-advanced-audio) component |
+| NFR-5 | The system shall maintain session state across file navigation |
 
 ## 4. User Interface Layout
 

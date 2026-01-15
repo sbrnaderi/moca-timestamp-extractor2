@@ -6,6 +6,7 @@ import json
 import pandas as pd
 import re
 from pathlib import Path
+from streamlit_advanced_audio import audix, WaveSurferOptions
 
 
 st.set_page_config(page_title="Audio Timestamp Extractor", layout="wide")
@@ -274,13 +275,24 @@ def main():
     # Load current audio
     current_file = audio_files[st.session_state.current_file_idx]
 
+    # Clean up old temp file from Audix player if it exists and current file is different
+    if 'temp_audio_file' in st.session_state:
+        import os
+        if os.path.exists(st.session_state.temp_audio_file):
+            os.unlink(st.session_state.temp_audio_file)
+        del st.session_state.temp_audio_file
+
     # Handle both UploadedFile and Path objects
     if hasattr(current_file, 'getvalue'):
-        # It's an UploadedFile
+        # It's an UploadedFile - create temp file for both librosa and Audix
         import tempfile
         with tempfile.NamedTemporaryFile(delete=False, suffix='.wav') as tmp:
             tmp.write(current_file.getvalue())
             tmp_path = tmp.name
+
+        # Store in session state for Audix to use later
+        st.session_state.temp_audio_file = tmp_path
+
         y, sr = load_audio(tmp_path)
         display_name = current_file.name
     else:
@@ -418,14 +430,28 @@ def main():
     # Display plot (no event handling needed)
     st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
 
-    # Audio player
+    # Audio player with waveform visualization
     st.subheader("Audio Player")
+
+    # Configure Audix player with custom styling
+    options = WaveSurferOptions(
+        wave_color="#2B88D9",
+        progress_color="#b91d47",
+        cursor_color="#ff6b6b",
+        height=120,
+        bar_width=2,
+        bar_gap=3,
+        cursor_width=2
+    )
 
     # Handle both UploadedFile and Path for audio player
     if hasattr(current_file, 'getvalue'):
-        st.audio(current_file.getvalue(), format='audio/wav')
+        # It's an UploadedFile - use the temp file already created
+        if 'temp_audio_file' in st.session_state:
+            audix(st.session_state.temp_audio_file, wavesurfer_options=options)
     else:
-        st.audio(str(current_file), format='audio/wav')
+        # It's a Path object
+        audix(str(current_file), wavesurfer_options=options)
 
     # Show saved timestamp for current file
     if display_name in st.session_state.timestamps and st.session_state.timestamps[display_name]:
