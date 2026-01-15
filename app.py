@@ -137,6 +137,8 @@ if 'current_event1' not in st.session_state:
     st.session_state.current_event1 = None
 if 'current_event2' not in st.session_state:
     st.session_state.current_event2 = None
+if '_initial_skip_done' not in st.session_state:
+    st.session_state._initial_skip_done = False
 
 
 def get_current_values(display_name):
@@ -247,6 +249,16 @@ def main():
 
     # File navigation
     file_names = [f.name for f in audio_files]
+
+    # Automatically skip to first uncached file on initial load
+    if not st.session_state._initial_skip_done:
+        for idx, file_obj in enumerate(audio_files):
+            display_name = file_obj.name
+            if display_name not in st.session_state.timestamps:
+                # Found first uncached file
+                st.session_state.current_file_idx = idx
+                break
+        st.session_state._initial_skip_done = True
 
     col1, col2, col3 = st.sidebar.columns([1, 2, 1])
     with col1:

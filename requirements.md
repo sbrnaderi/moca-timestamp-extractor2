@@ -42,13 +42,14 @@ A web-based tool for manually marking and extracting timestamps from audio recor
 | FR-18 | The system shall display the count of files with cached timestamp pairs in the sidebar |
 | FR-19 | The system shall allow clearing the cache file |
 | FR-20 | When the user clicks the "Save this timestamp pair" button, the system shall save the current timestamps AND automatically navigate to the next audio file (if there is one) |
+| FR-21 | On page load or reload, the system shall automatically skip all files that already have cached timestamps and load the first file that does NOT have timestamps in the cache |
 
 ### 2.5 Export
 
 | ID | Requirement |
 |----|-------------|
-| FR-21 | The system shall export all saved timestamps to CSV format |
-| FR-22 | The CSV export shall include: File name, Event 1 timestamp, Event 2 timestamp, and Duration |
+| FR-22 | The system shall export all saved timestamps to CSV format |
+| FR-23 | The CSV export shall include: File name, Event 1 timestamp, Event 2 timestamp, and Duration |
 
 ## 3. Non-Functional Requirements
 
