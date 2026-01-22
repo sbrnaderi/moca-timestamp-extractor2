@@ -1,15 +1,24 @@
 import streamlit as st
 import librosa
-import plotly.graph_objects as go
 import numpy as np
 import json
 import pandas as pd
 import re
 from pathlib import Path
-from streamlit_advanced_audio import audix, WaveSurferOptions
+from streamlit_advanced_audio import audix, WaveSurferOptions, CustomizedRegion
 
 
 st.set_page_config(page_title="Audio Timestamp Extractor", layout="wide")
+
+st.markdown("""
+<style>
+/* Make selectbox dropdown scrollable */
+div[data-baseweb="select"] > div {
+    max-height: 300px;
+    overflow-y: auto;
+}
+</style>
+""", unsafe_allow_html=True)
 
 # Constants
 TIMESTAMP_OFFSET = 4.17  # Seconds to subtract from CSV timestamps
@@ -333,12 +342,6 @@ def main():
     with col3:
         st.metric("Samples", f"{len(y):,}")
 
-    # Create time array (downsample for plotting performance)
-    plot_samples = min(len(y), 10000)
-    step = max(1, len(y) // plot_samples)
-    time_array = np.linspace(0, duration, plot_samples)
-    y_downsampled = y[::step][:plot_samples]
-
     # Timestamp input section
     st.subheader("Mark Timestamps")
 
@@ -392,56 +395,27 @@ def main():
             st.session_state.current_event2 = None
             st.rerun()
 
-    # Create waveform plot with markers
-    fig = go.Figure()
+    # Audio player with timestamp markers
+    st.subheader("Audio Player with Timestamp Markers")
 
-    # Add waveform trace
-    fig.add_trace(go.Scatter(
-        x=time_array,
-        y=y_downsampled,
-        mode='lines',
-        name='Waveform',
-        line=dict(color='#1f77b4', width=1),
-        hovertemplate='Time: %{x:.3f}s<br>Amplitude: %{y:.3f}<extra></extra>'
-    ))
-
-    # Add vertical line for Event 1
+    # Create custom regions for timestamp markers
+    custom_regions = []
     if st.session_state.current_event1 is not None:
-        fig.add_vline(
-            x=float(st.session_state.current_event1),
-            line_dash="dash",
-            line_color="red",
-            line_width=2,
-            annotation_text="Event 1",
-            annotation_position="top"
+        custom_regions.append(
+            CustomizedRegion(
+                start=st.session_state.current_event1,
+                end=st.session_state.current_event1 + 0.01,
+                color="rgba(255, 0, 0, 0.5)"
+            )
         )
-
-    # Add vertical line for Event 2
     if st.session_state.current_event2 is not None:
-        fig.add_vline(
-            x=float(st.session_state.current_event2),
-            line_dash="dash",
-            line_color="green",
-            line_width=2,
-            annotation_text="Event 2",
-            annotation_position="top"
+        custom_regions.append(
+            CustomizedRegion(
+                start=st.session_state.current_event2,
+                end=st.session_state.current_event2 + 0.01,
+                color="rgba(0, 128, 0, 0.5)"
+            )
         )
-
-    fig.update_layout(
-        title="Audio Waveform with Timestamp Markers",
-        xaxis_title="Time (seconds)",
-        yaxis_title="Amplitude",
-        hovermode='closest',
-        height=400,
-        margin=dict(l=0, r=0, t=40, b=0),
-        showlegend=False
-    )
-
-    # Display plot (no event handling needed)
-    st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
-
-    # Audio player with waveform visualization
-    st.subheader("Audio Player")
 
     # Configure Audix player with custom styling
     options = WaveSurferOptions(
@@ -458,10 +432,18 @@ def main():
     if hasattr(current_file, 'getvalue'):
         # It's an UploadedFile - use the temp file already created
         if 'temp_audio_file' in st.session_state:
-            audix(st.session_state.temp_audio_file, wavesurfer_options=options)
+            audix(
+                st.session_state.temp_audio_file,
+                wavesurfer_options=options,
+                customized_regions=custom_regions
+            )
     else:
         # It's a Path object
-        audix(str(current_file), wavesurfer_options=options)
+        audix(
+            str(current_file),
+            wavesurfer_options=options,
+            customized_regions=custom_regions
+        )
 
     # Show saved timestamp for current file
     if display_name in st.session_state.timestamps and st.session_state.timestamps[display_name]:
