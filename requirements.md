@@ -37,13 +37,14 @@ A web-based tool for manually marking and extracting timestamps from audio recor
 | FR-13 | The system shall allow only ONE timestamp pair per audio file |
 | FR-14 | The system shall overwrite previously saved timestamps when a new pair is saved for the same file |
 | FR-15 | When loading timestamps for an audio file, the system shall use the following priority order: (1) Load from JSON cache file if present, (2) Load from CSV import file if present, (3) Initialize sliders to 0.0 |
-| FR-16 | The system shall allow importing a CSV file containing pre-existing timestamps |
+| FR-16 | The system shall use a hardcoded CSV file (`naming_all_reaction_times_mctor.csv`) containing pre-existing timestamps as a fallback data source |
 | FR-17 | The system shall automatically populate the sliders with saved timestamp values when switching to a file |
+| FR-17.1 | When switching files via the dropdown selector, the system shall reset and reload timestamp values from cache or CSV (matching the behavior of Previous/Next navigation buttons) |
 | FR-18 | The system shall display the count of files with cached timestamp pairs in the sidebar |
 | FR-19 | When the user clicks the "Save this timestamp pair" button, the system shall save the current timestamps AND automatically navigate to the next audio file (if there is one) |
 | FR-20 | On page load or reload, the system shall automatically skip all files that already have cached timestamps and load the first file that does NOT have timestamps in the cache |
 | FR-21 | The system shall display a progress bar at the top of the page showing the percentage of files that have been completed (have cached timestamps) |
-| FR-22 | The progress bar shall display both the percentage and a count of completed files vs total files (e.g., "45% complete (50/110 files)") |
+| FR-22 | The progress bar shall display the percentage in a caption AND show a count of completed files vs total files in a metric (e.g., caption: "45.0% of files have been timestamped", metric: "50/110") |
 
 ### 2.5 Export
 

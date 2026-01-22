@@ -289,7 +289,8 @@ def main():
             range(len(file_names)),
             index=st.session_state.current_file_idx,
             format_func=lambda i: file_names[i],
-            label_visibility="collapsed"
+            label_visibility="collapsed",
+            on_change=lambda: st.session_state.update(current_event1=None, current_event2=None)
         )
 
     with col3:
