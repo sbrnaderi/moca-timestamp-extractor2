@@ -24,6 +24,7 @@ div[data-baseweb="select"] > div {
 TIMESTAMP_OFFSET = 4.17  # Seconds to subtract from CSV timestamps
 CACHE_FILE = Path("timestamp_cache.json")
 CSV_FILE = Path("naming_all_reaction_times_mctor.csv")
+CREDENTIALS_FILE = Path("credentials.json")
 
 
 def load_timestamps_from_cache():
@@ -139,6 +140,18 @@ def load_csv_data():
 if 'authenticated' not in st.session_state:
     st.session_state.authenticated = False
 
+def load_credentials():
+    """Load credentials from JSON file"""
+    if CREDENTIALS_FILE.exists():
+        try:
+            with open(CREDENTIALS_FILE, 'r') as f:
+                creds = json.load(f)
+                return creds.get('username', 'admin'), creds.get('password', 'admin123')
+        except Exception as e:
+            st.warning(f"Could not load credentials file, using defaults: {e}")
+            return 'admin', 'admin123'
+    return 'admin', 'admin123'
+
 # Simple login function
 def show_login_page():
     st.title("🔐 Audio Timestamp Extractor - Login")
@@ -150,7 +163,8 @@ def show_login_page():
         password = st.text_input("Password", type="password", placeholder="Enter your password")
         
         if st.button("Login", use_container_width=True):
-            if username == "admin" and password == "admin123":
+            valid_username, valid_password = load_credentials()
+            if username == valid_username and password == valid_password:
                 st.session_state.authenticated = True
                 st.success("Login successful!")
                 st.rerun()

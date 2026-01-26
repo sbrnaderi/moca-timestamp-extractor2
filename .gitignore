@@ -1,6 +1,11 @@
 audio_files/
 audio_files_samples/
-*.csv
+# Ignore exported CSV files
+timestamps.csv
 *.jsonl
-*.json
+# Ignore credentials file
+credentials.json
+# Ignore cache files
+timestamp_cache*.json
 __pycache__/
+naming_all_reaction_times_mctor.csv
