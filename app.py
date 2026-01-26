@@ -135,6 +135,28 @@ def load_csv_data():
         return {}
 
 
+# Initialize session state for authentication
+if 'authenticated' not in st.session_state:
+    st.session_state.authenticated = False
+
+# Simple login function
+def show_login_page():
+    st.title("🔐 Audio Timestamp Extractor - Login")
+    
+    col1, col2, col3 = st.columns([1, 2, 1])
+    with col2:
+        st.markdown("---")
+        username = st.text_input("Username", placeholder="Enter your username")
+        password = st.text_input("Password", type="password", placeholder="Enter your password")
+        
+        if st.button("Login", use_container_width=True):
+            if username == "admin" and password == "admin123":
+                st.session_state.authenticated = True
+                st.success("Login successful!")
+                st.rerun()
+            else:
+                st.error("Invalid username or password")
+
 # Initialize session state
 if 'current_file_idx' not in st.session_state:
     st.session_state.current_file_idx = 0
@@ -213,6 +235,12 @@ def main():
 
     # Sidebar for file selection
     st.sidebar.header("Audio Files")
+    
+    # Logout button in sidebar
+    st.sidebar.divider()
+    if st.sidebar.button("🚪 Logout"):
+        st.session_state.authenticated = False
+        st.rerun()
 
     # Option 1: Upload files
     uploaded_files = st.sidebar.file_uploader(
@@ -478,4 +506,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if not st.session_state.authenticated:
+        show_login_page()
+    else:
+        main()

@@ -53,6 +53,16 @@ A web-based tool for manually marking and extracting timestamps from audio recor
 | FR-23 | The system shall export all saved timestamps to CSV format |
 | FR-24 | The CSV export shall include: File name, Event 1 timestamp, Event 2 timestamp, Duration, and Participant ID |
 
+### 2.6 Authentication
+
+| ID | Requirement |
+|----|-------------|
+| FR-25 | The system shall require user authentication before accessing the main application |
+| FR-26 | The system shall provide a login page with username and password fields |
+| FR-27 | The system shall validate credentials against a predefined username and password |
+| FR-28 | The system shall maintain authentication state across the session |
+| FR-29 | The system shall display the main application only after successful authentication |
+
 ## 3. Non-Functional Requirements
 
 | ID | Requirement |
@@ -62,6 +72,8 @@ A web-based tool for manually marking and extracting timestamps from audio recor
 | NFR-3 | The system shall visualize waveforms using downsampling for performance with long audio files (static Plotly visualization) |
 | NFR-4 | The system shall provide an interactive waveform visualization in the audio player using the Audix (streamlit-advanced-audio) component |
 | NFR-5 | The system shall maintain session state across file navigation |
+| NFR-6 | The system shall use session state management for authentication |
+| NFR-7 | The authentication system shall be simple session-based login without external dependencies |
 
 ## 4. User Interface Layout
 
