@@ -1,49 +1,70 @@
 # Audio Timestamp Extractor
 
-A simple Streamlit app for extracting timestamps from audio files using sliders.
+A web-based tool for manually marking and extracting timestamps from audio recordings. The application enables researchers to mark two events per audio file (end of a word and beginning of a word) and export the data for analysis.
 
 ## Features
 
-- Load WAV files from upload or folder
-- Visualize audio waveform with Plotly chart
-- Mark two events per timestamp pair using sliders:
-  - **Event 1**: End of word (red marker)
-  - **Event 2**: Beginning of word (green marker)
-- Save timestamp pairs with one click
-- View all saved pairs for each file
-- Audio playback
-- Navigation between multiple files
-- Export all timestamps to CSV with calculated durations
+- **Authentication**: Secure login with username/password (read from `credentials.json`)
+- **Audio File Input**: Load WAV files via upload or from a specified folder path
+- **Audio Navigation**: Previous/Next buttons and dropdown selector to jump between files
+- **Interactive Waveform**: Visualize audio with custom regions for timestamp markers
+- **Timestamp Marking**: 
+  - Event 1 (red): End of word
+  - Event 2 (green): Beginning of word
+  - Millisecond precision slider (0.001s)
+- **Data Persistence**: Automatic caching to `timestamp_cache.json` with CSV fallback
+- **Progress Tracking**: Visual progress bar showing completion percentage
+- **Export**: Download all timestamps to CSV with file name, timestamps, duration, and participant ID
 
 ## Setup
 
 ```bash
-# Create virtual environment
-uv venv
-
 # Install dependencies
-uv pip install streamlit librosa plotly numpy scipy soundfile
+pip install -r requirements.txt
 
-# Run the app
-uv run streamlit run app.py
+# Create credentials file (credentials.json)
+echo '{"username":"admin","password":"admin123"}' > credentials.json
+
+# Run the app locally
+streamlit run app.py
 ```
+
+## Deployment to Streamlit Cloud
+
+1. Push your code to GitHub
+2. Ensure `credentials.json` is added to `.gitignore` (already done)
+3. Create a `credentials.json` file in your app's working directory on Streamlit Cloud (via the Secrets section in your app settings)
+4. Go to [share.streamlit.io](https://share.streamlit.io)
+5. Click "New app" and connect your GitHub repository
+6. Set main file to `app.py` and deploy
 
 ## Usage
 
-1. Open the app in your browser (usually at `http://localhost:8501`)
-2. Either:
-   - Upload WAV files using the file uploader in the sidebar
-   - Enter a folder path containing WAV files
-3. Navigate between files using the Previous/Next buttons or the dropdown
-4. Use the sliders to mark timestamps:
-   - Adjust **Event 1** slider to mark the end of a word (red vertical line)
-   - Adjust **Event 2** slider to mark the beginning of the next word (green vertical line)
-   - Click **"Save this timestamp pair"** to store the pair
-   - Click **"Clear current timestamps"** to reset the sliders
-5. View all saved timestamp pairs listed below the waveform with calculated durations
-6. Export all collected timestamps to CSV using the export button
+1. Login with your credentials (default: `admin` / `admin123`)
+2. Load audio files:
+   - Upload WAV files via sidebar uploader
+   - Enter folder path containing WAV files
+3. Navigate between files using Previous/Next buttons or dropdown
+4. Mark timestamps using sliders:
+   - Adjust Event 1 slider (end of word, red marker)
+   - Adjust Event 2 slider (beginning of word, green marker)
+   - Click "Save this timestamp pair" (automatically navigates to next file)
+5. Monitor progress using the progress bar at the top
+6. Export all timestamps to CSV when complete
+
+## Data Files
+
+- `timestamp_cache.json`: Stores saved timestamp pairs (format: `{"filename.wav": [event1, event2]}`)
+- `naming_all_reaction_times_mctor.csv`: Fallback data source with pre-existing timestamps
+- `credentials.json`: Authentication credentials (gitignored for security)
+
+## Requirements
+
+See `requirements.md` for detailed functional and non-functional requirements.
 
 ## App Structure
 
 - `app.py` - Main Streamlit application
-- Virtual environment in `.venv/`
+- `requirements.md` - Detailed requirements specification
+- `requirements.txt` - Python dependencies
+- `.gitignore` - Git ignore rules (excludes credentials and data files)
