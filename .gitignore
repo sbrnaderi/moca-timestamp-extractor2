@@ -1,4 +1,6 @@
 audio_files/
+audio_files2/
+audio_files_mc0004_french/
 audio_files_samples/
 # Ignore exported CSV files
 timestamps.csv
