@@ -2,7 +2,6 @@ import streamlit as st
 import librosa
 import numpy as np
 import json
-import pandas as pd
 import re
 from pathlib import Path
 from streamlit_advanced_audio import audix, WaveSurferOptions, CustomizedRegion
@@ -21,18 +20,32 @@ div[data-baseweb="select"] > div {
 """, unsafe_allow_html=True)
 
 # Constants
-TIMESTAMP_OFFSET = 4.17  # Seconds to subtract from CSV timestamps
+CONFIG_FILE = Path("config.json")
 CACHE_FILE = Path("timestamp_cache.json")
-CSV_FILE = Path("naming_all_reaction_times_mctor.csv")
 CREDENTIALS_FILE = Path("credentials.json")
+
+# Load configuration
+def load_config():
+    """Load configuration from config.json"""
+    if CONFIG_FILE.exists():
+        try:
+            with open(CONFIG_FILE, 'r') as f:
+                return json.load(f)
+        except Exception as e:
+            st.warning(f"Could not load config: {e}")
+            return {}
+    return {}
+
+config = load_config()
+LANGUAGE = config.get("language", "en")
+WORD_LIST = config.get("words", {}).get(LANGUAGE, ["Face", "Velvet", "Church", "Daisy", "Red"])
+NUM_WORDS = len(WORD_LIST)
 
 
 def load_timestamps_from_cache():
     """Load timestamps from cache file if it exists.
 
-    Handles legacy format where values were lists of pairs by using only the last pair.
-    New format: {"file.wav": [event1, event2]}
-    Legacy format: {"file.wav": [[t1_1, t2_1], [t1_2, t2_2], ...]}
+    Expected format: {"file.wav": [avatar_end, word1, word2, word3, word4, word5]}
     """
     if CACHE_FILE.exists():
         try:
@@ -42,23 +55,8 @@ def load_timestamps_from_cache():
             converted_data = {}
 
             for filename, value in data.items():
-                if isinstance(value, list):
-                    if len(value) == 0:
-                        continue  # Skip empty lists
-                    elif len(value) == 2 and all(isinstance(x, (int, float)) for x in value):
-                        # New format: [event1, event2]
-                        converted_data[filename] = value
-                    elif len(value) > 0 and isinstance(value[0], list):
-                        # Legacy format: [[t1_1, t2_1], [t1_2, t2_2], ...]
-                        # Take only the last pair
-                        converted_data[filename] = value[-1]
-                    else:
-                        continue  # Unknown format, skip
-                elif isinstance(value, tuple):
-                    # Already a tuple (new format)
-                    converted_data[filename] = list(value)
-                else:
-                    continue  # Single value or other format, skip
+                if isinstance(value, list) and len(value) == 6 and all(isinstance(x, (int, float)) for x in value):
+                    converted_data[filename] = value
 
             return converted_data
 
@@ -78,62 +76,23 @@ def save_timestamps_to_cache(timestamps):
 
 
 def parse_filename(file_name):
-    """Extract participant ID, trial number, and animal from filename.
+    """Extract participant ID from filename.
 
-    Format: {ParticipantId} - {description}-naming-{trial_number}.{extension}
-    Example: TR1 - Recording-naming-1.wav -> ParticipantId: "TR1", Trial: 1, Animal: "lion"
+    Format: {ParticipantId} - {description}.{extension}
+    Example: TR1 - Recording.wav -> ParticipantId: "TR1"
 
     Returns:
-        Tuple (participant_id, trial_number, animal) or (None, None, None) if parsing fails
+        String participant_id or empty string if parsing fails
     """
     # Extract participant ID (e.g., "TR1", "TR2")
     participant_match = re.match(r'^([A-Za-z]+\d+)', file_name)
     if not participant_match:
-        return (None, None, None)
+        return ""
 
-    participant_id = participant_match.group(1)
-
-    # Extract trial number from naming-N pattern
-    trial_match = re.search(r'-naming-(\d+)', file_name)
-    if not trial_match:
-        return (None, None, None)
-
-    trial_number = int(trial_match.group(1))
-
-    # Map trial number to animal
-    animal_map = {
-        1: 'lion',
-        2: 'rhino',
-        3: 'camel'
-    }
-
-    animal = animal_map.get(trial_number)
-
-    return (participant_id, trial_number, animal)
+    return participant_match.group(1)
 
 
-def load_csv_data():
-    """Load CSV data into session state.
 
-    Returns:
-        Dictionary mapping lowercase participant IDs to data rows
-    """
-    if not CSV_FILE.exists():
-        return {}
-
-    try:
-        df = pd.read_csv(CSV_FILE)
-        csv_data = {}
-
-        for _, row in df.iterrows():
-            participant_id = str(row['ParticipantId']).lower()
-            csv_data[participant_id] = row
-
-        return csv_data
-
-    except Exception as e:
-        st.warning(f"Could not load CSV: {e}")
-        return {}
 
 
 # Initialize session state for authentication
@@ -176,61 +135,34 @@ if 'current_file_idx' not in st.session_state:
     st.session_state.current_file_idx = 0
 if 'timestamps' not in st.session_state:
     st.session_state.timestamps = load_timestamps_from_cache()
-if 'csv_data' not in st.session_state:
-    st.session_state.csv_data = load_csv_data()
-if 'current_event1' not in st.session_state:
-    st.session_state.current_event1 = None
-if 'current_event2' not in st.session_state:
-    st.session_state.current_event2 = None
+if 'current_events' not in st.session_state:
+    st.session_state.current_events = [None] * (NUM_WORDS + 1)  # [avatar_end, word1, word2, word3, word4, word5]
 if '_initial_skip_done' not in st.session_state:
     st.session_state._initial_skip_done = False
 
 
 def get_current_values(display_name):
-    """Get current timestamp values for a file using three-tier fallback system.
+    """Get current timestamp values for a file using two-tier fallback system.
 
     Priority:
     1. JSON cache (highest priority)
-    2. CSV data (with TIMESTAMP_OFFSET applied)
-    3. Default zeros (lowest priority)
+    2. Default zeros (lowest priority)
 
     Args:
         display_name: Audio filename
 
     Returns:
-        Tuple of two floats (event1_timestamp, event2_timestamp)
+        List of 6 floats (avatar_end, word1, word2, word3, word4, word5)
     """
     # Priority 1: Check JSON cache
     cache_data = st.session_state.timestamps
     if display_name in cache_data:
         cached_value = cache_data[display_name]
-        if cached_value and len(cached_value) == 2:
-            return (float(cached_value[0]), float(cached_value[1]))
+        if cached_value and len(cached_value) == 6:
+            return [float(v) for v in cached_value]
 
-    # Priority 2: Check CSV data
-    participant_id, trial_number, animal = parse_filename(display_name)
-    if participant_id is not None and animal is not None:
-        csv_key = participant_id.lower()
-        if csv_key in st.session_state.csv_data:
-            row = st.session_state.csv_data[csv_key]
-            event1_col = f'end_of_avatar_voice_{animal}'
-            event2_col = f'start_of_word_{animal}'
-
-            event1_val = row.get(event1_col, 0.0)
-            event2_val = row.get(event2_col, 0.0)
-
-            # Handle NaN values
-            if pd.isna(event1_val):
-                event1_val = 0.0
-            if pd.isna(event2_val):
-                event2_val = 0.0
-
-            return (float(event1_val) - TIMESTAMP_OFFSET, float(event2_val) - TIMESTAMP_OFFSET)
-        else:
-            st.warning(f"Participant {participant_id} not found in CSV data")
-
-    # Priority 3: Default to zeros
-    return (0.0, 0.0)
+    # Priority 2: Default to zeros
+    return [0.0] * 6
 
 
 def load_audio(file_path):
@@ -321,8 +253,7 @@ def main():
     with col1:
         if st.button("← Prev") and st.session_state.current_file_idx > 0:
             st.session_state.current_file_idx -= 1
-            st.session_state.current_event1 = None
-            st.session_state.current_event2 = None
+            st.session_state.current_events = [None] * (NUM_WORDS + 1)
             st.rerun()
 
     with col2:
@@ -332,14 +263,13 @@ def main():
             index=st.session_state.current_file_idx,
             format_func=lambda i: file_names[i],
             label_visibility="collapsed",
-            on_change=lambda: st.session_state.update(current_event1=None, current_event2=None)
+            on_change=lambda: st.session_state.update(current_events=[None] * (NUM_WORDS + 1))
         )
 
     with col3:
         if st.button("Next →") and st.session_state.current_file_idx < len(audio_files) - 1:
             st.session_state.current_file_idx += 1
-            st.session_state.current_event1 = None
-            st.session_state.current_event2 = None
+            st.session_state.current_events = [None] * (NUM_WORDS + 1)
             st.rerun()
 
     # Load current audio
@@ -388,77 +318,76 @@ def main():
     # Timestamp input section
     st.subheader("Mark Timestamps")
 
-    # Initialize using three-tier fallback system
-    if st.session_state.current_event1 is None or st.session_state.current_event2 is None:
-        event1_val, event2_val = get_current_values(display_name)
-        st.session_state.current_event1 = event1_val
-        st.session_state.current_event2 = event2_val
+    # Initialize using two-tier fallback system
+    if any(v is None for v in st.session_state.current_events):
+        values = get_current_values(display_name)
+        st.session_state.current_events = values
 
-    col1, col2 = st.columns(2)
+    # Define labels and colors for all 6 events
+    event_labels = ["End of Avatar Voice"] + [f"Start of '{word}'" for word in WORD_LIST]
+    label_colors = [
+        "#FFFFFF",  # White - Avatar voice end
+        "#90EE90",  # Light Green - Word 1
+        "#6495ED",  # Light Blue - Word 2
+        "#FFC864",  # Light Orange - Word 3
+        "#AFEEEE",  # Light Cyan - Word 4
+        "#FF6464"   # Light Red - Word 5
+    ]
 
-    with col1:
-        st.write("**Event 1: End of word**")
-        event1_slider = st.slider(
-            "Timestamp (seconds)",
-            min_value=0.0,
-            max_value=duration,
-            value=float(st.session_state.current_event1),
-            step=0.001,
-            format="%.3f s",
-            key=f"event1_{st.session_state.current_file_idx}"
-        )
-        st.session_state.current_event1 = float(event1_slider)
+    # Use 3 columns to display all 6 sliders
+    cols = st.columns(3)
+    for i, label in enumerate(event_labels):
+        col = cols[i % 3]
+        with col:
+            # Create colored indicator next to label
+            color_hex = label_colors[i]
+            st.markdown(f"**{label}** :<span style='display:inline-block; width:12px; height:12px; background-color:{color_hex}; border-radius:50%; margin-left:4px; vertical-align:middle;'></span>", unsafe_allow_html=True)
+            current_val = st.session_state.current_events[i] if st.session_state.current_events[i] is not None else 0.0
+            slider = st.slider(
+                "Timestamp (seconds)",
+                min_value=0.0,
+                max_value=duration,
+                value=float(current_val),
+                step=0.001,
+                format="%.3f s",
+                key=f"event_{i}_{st.session_state.current_file_idx}"
+            )
+            st.session_state.current_events[i] = float(slider)
 
-    with col2:
-        st.write("**Event 2: Beginning of word**")
-        event2_slider = st.slider(
-            "Timestamp (seconds)",
-            min_value=0.0,
-            max_value=duration,
-            value=float(st.session_state.current_event2),
-            step=0.001,
-            format="%.3f s",
-            key=f"event2_{st.session_state.current_file_idx}"
-        )
-        st.session_state.current_event2 = float(event2_slider)
-
-    # Add/Save pair button
-    if st.button("💾 Save this timestamp pair"):
-        # Overwrite with new single pair format
-        st.session_state.timestamps[display_name] = [
-            st.session_state.current_event1,
-            st.session_state.current_event2
-        ]
+    # Save button
+    if st.button("💾 Save all timestamps"):
+        st.session_state.timestamps[display_name] = st.session_state.current_events.copy()
         save_timestamps_to_cache(st.session_state.timestamps)
 
         # Navigate to next file if available
         if st.session_state.current_file_idx < len(audio_files) - 1:
             st.session_state.current_file_idx += 1
-            st.session_state.current_event1 = None
-            st.session_state.current_event2 = None
+            st.session_state.current_events = [None] * (NUM_WORDS + 1)
             st.rerun()
 
     # Audio player with timestamp markers
     st.subheader("Audio Player with Timestamp Markers")
 
-    # Create custom regions for timestamp markers
+    # Create custom regions for all 6 timestamp markers
+    colors = [
+        "rgba(255, 255, 255, 0.7)",  # White - Avatar voice end
+        "rgba(144, 238, 144, 0.7)",  # Light Green - Word 1
+        "rgba(100, 149, 237, 0.7)", # Light Blue - Word 2
+        "rgba(255, 200, 100, 0.7)", # Light Orange - Word 3
+        "rgba(175, 238, 238, 0.7)", # Light Cyan - Word 4
+        "rgba(255, 100, 100, 0.7)"  # Light Red - Word 5 ("Red")
+    ]
+
     custom_regions = []
-    if st.session_state.current_event1 is not None:
-        custom_regions.append(
-            CustomizedRegion(
-                start=st.session_state.current_event1,
-                end=st.session_state.current_event1 + 0.01,
-                color="rgba(255, 0, 0, 0.5)"
+    for i, event_time in enumerate(st.session_state.current_events):
+        if event_time is not None:
+            custom_regions.append(
+                CustomizedRegion(
+                    start=event_time,
+                    end=event_time + 0.05,  # Thicker line (0.05s instead of 0.01s)
+                    color=colors[i]
+                )
             )
-        )
-    if st.session_state.current_event2 is not None:
-        custom_regions.append(
-            CustomizedRegion(
-                start=st.session_state.current_event2,
-                end=st.session_state.current_event2 + 0.01,
-                color="rgba(0, 128, 0, 0.5)"
-            )
-        )
 
     # Configure Audix player with custom styling
     options = WaveSurferOptions(
@@ -490,9 +419,19 @@ def main():
 
     # Show saved timestamp for current file
     if display_name in st.session_state.timestamps and st.session_state.timestamps[display_name]:
-        st.subheader(f"Saved Timestamp for {display_name}")
-        t1, t2 = st.session_state.timestamps[display_name]
-        st.write(f"**Event 1** = {t1:.3f}s | **Event 2** = {t2:.3f}s | **Duration** = {t2 - t1:.3f}s")
+        st.subheader(f"Saved Timestamps for {display_name}")
+        events = st.session_state.timestamps[display_name]
+        for i, label in enumerate(event_labels):
+            if events[i] is not None:
+                color_hex = label_colors[i]
+                st.markdown(f"**{label}** :<span style='display:inline-block; width:12px; height:12px; background-color:{color_hex}; border-radius:50%; margin-left:4px; vertical-align:middle;'></span>: {events[i]:.3f}s", unsafe_allow_html=True)
+        # Show durations between consecutive events
+        st.write("---")
+        st.write("**Intervals:**")
+        for i in range(len(events) - 1):
+            if events[i] is not None and events[i+1] is not None:
+                interval = events[i+1] - events[i]
+                st.write(f"{event_labels[i]} → {event_labels[i+1]}: {interval:.3f}s")
 
     # Export section
     if st.session_state.timestamps:
@@ -503,12 +442,13 @@ def main():
 
             output = StringIO()
             writer = csv.writer(output)
-            writer.writerow(['File', 'Event_1_End', 'Event_2_Begin', 'Duration', 'Participant_ID'])
+            header = ['File', 'Avatar_End'] + [f'Word{i+1}_Start' for i in range(NUM_WORDS)] + ['Participant_ID']
+            writer.writerow(header)
 
             for filename, timestamps in st.session_state.timestamps.items():
-                t1, t2 = timestamps
-                participant_id, _, _ = parse_filename(filename)
-                writer.writerow([filename, f"{t1:.3f}", f"{t2:.3f}", f"{t2 - t1:.3f}", participant_id if participant_id else ''])
+                participant_id = parse_filename(filename)
+                row = [filename] + [f"{t:.3f}" for t in timestamps] + [participant_id if participant_id else '']
+                writer.writerow(row)
 
             csv_data = output.getvalue()
             st.download_button(

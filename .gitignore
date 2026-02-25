@@ -11,3 +11,5 @@ credentials.json
 timestamp_cache*.json
 __pycache__/
 naming_all_reaction_times_mctor.csv
+config.json
+.streamlit/

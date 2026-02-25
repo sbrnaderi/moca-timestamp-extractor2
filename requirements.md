@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-A web-based tool for manually marking and extracting timestamps from audio recordings. The application enables researchers to mark two events per audio file (end of a word and beginning of a word) and export the data for analysis.
+A web-based tool for manually marking and extracting timestamps from audio recordings. The application enables researchers to mark six timestamps per audio file (end of avatar voice and beginning of five words: "Face", "Velvet", "Church", "Daisy", "Red") and export the data for analysis.
 
 ## 2. Functional Requirements
 
@@ -24,20 +24,20 @@ A web-based tool for manually marking and extracting timestamps from audio recor
 
 | ID | Requirement |
 |----|-------------|
-| FR-7 | The system shall allow marking two events per audio file: Event 1 (End of word) and Event 2 (Beginning of word) |
-| FR-8 | The system shall provide a slider control with millisecond precision (0.001s) for timestamp adjustment |
+| FR-7 | The system shall allow marking six timestamps per audio file: End of avatar voice, and beginning of five words ("Face", "Velvet", "Church", "Daisy", "Red") |
+| FR-8 | The system shall provide six slider controls with millisecond precision (0.001s) for timestamp adjustment |
 | FR-9 | The system shall display an interactive waveform visualization of the audio |
-| FR-10 | The system shall overlay vertical markers on the waveform indicating Event 1 (red) and Event 2 (green) positions |
+| FR-10 | The system shall overlay vertical markers on the waveform indicating all six timestamp positions (red=avatar end, green=Word1, blue=Word2, orange=Word3, purple=Word4, yellow=Word5) |
 
 ### 2.4 Data Persistence
 
 | ID | Requirement |
 |----|-------------|
-| FR-12 | The system shall save timestamp pairs to a JSON cache file (`timestamp_cache.json`) |
-| FR-13 | The system shall allow only ONE timestamp pair per audio file |
+| FR-12 | The system shall save six timestamps per audio file to a JSON cache file (`timestamp_cache.json`) |
+| FR-13 | The system shall allow only ONE timestamp set (6 values) per audio file |
 | FR-14 | The system shall overwrite previously saved timestamps when a new pair is saved for the same file |
-| FR-15 | When loading timestamps for an audio file, the system shall use the following priority order: (1) Load from JSON cache file if present, (2) Load from CSV import file if present, (3) Initialize sliders to 0.0 |
-| FR-16 | The system shall use a hardcoded CSV file (`naming_all_reaction_times_mctor.csv`) containing pre-existing timestamps as a fallback data source |
+| FR-15 | When loading timestamps for an audio file, the system shall use the following priority order: (1) Load from JSON cache file if present, (2) Initialize sliders to 0.0 |
+| FR-16 | ~~The system shall use a hardcoded CSV file (`naming_all_reaction_times_mctor.csv`) containing pre-existing timestamps as a fallback data source~~ (REMOVED) |
 | FR-17 | The system shall automatically populate the sliders with saved timestamp values when switching to a file |
 | FR-17.1 | When switching files via the dropdown selector, the system shall reset and reload timestamp values from cache or CSV (matching the behavior of Previous/Next navigation buttons) |
 | FR-18 | The system shall display the count of files with cached timestamp pairs in the sidebar |
@@ -51,7 +51,7 @@ A web-based tool for manually marking and extracting timestamps from audio recor
 | ID | Requirement |
 |----|-------------|
 | FR-23 | The system shall export all saved timestamps to CSV format |
-| FR-24 | The CSV export shall include: File name, Event 1 timestamp, Event 2 timestamp, Duration, and Participant ID |
+| FR-24 | The CSV export shall include: File name, Avatar End timestamp, Word1 Start, Word2 Start, Word3 Start, Word4 Start, Word5 Start, and Participant ID |
 
 ### 2.6 Authentication
 
@@ -83,8 +83,8 @@ A web-based tool for manually marking and extracting timestamps from audio recor
 │  ─────────────────────────  │  ───────────────────────────  │
 │  - File Uploader            │  - File Info (duration, SR)   │
 │  - Folder Path Input        │  - Waveform Visualization     │
-│  - File Navigation          │  - Timestamp Sliders (x2)     │
-│  - Cache Info               │  - Save/Clear Buttons         │
+│  - File Navigation          │  - Timestamp Sliders (x6)     │
+│  - Cache Info               │  - Save Button                │
 │  - Cache Management         │  - Audio Player               │
 │                            │  - Export Section             │
 └─────────────────────────────────────────────────────────────┘
@@ -95,12 +95,12 @@ A web-based tool for manually marking and extracting timestamps from audio recor
 ### Cache File Format (`timestamp_cache.json`)
 ```json
 {
-  "filename1.wav": [event1_timestamp, event2_timestamp],
-  "filename2.wav": [event1_timestamp, event2_timestamp]
+  "filename1.wav": [avatar_end_timestamp, word1_timestamp, word2_timestamp, word3_timestamp, word4_timestamp, word5_timestamp],
+  "filename2.wav": [avatar_end_timestamp, word1_timestamp, word2_timestamp, word3_timestamp, word4_timestamp, word5_timestamp]
 }
 ```
 
 ### CSV Export Format
-| File | Event_1_End | Event_2_Begin | Duration | Participant_ID |
-|------|-------------|---------------|----------|---------------|
-| filename1.wav | 1.234 | 1.456 | 0.222 | TR1 |
+| File | Avatar_End | Word1_Start | Word2_Start | Word3_Start | Word4_Start | Word5_Start | Participant_ID |
+|------|------------|-------------|-------------|-------------|-------------|-------------|---------------|
+| filename1.wav | 1.234 | 1.456 | 1.678 | 1.890 | 2.102 | 2.314 | TR1 |
